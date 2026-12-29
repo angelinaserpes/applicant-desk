@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Applicant review desk</title>
+<meta name="description" content="A recruiter dashboard for screening applicants: sortable table, side panel, board view, interview scheduling and dark mode. Demo with sample data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b1b1b'/%3E%3Cpath d='M4 5h8M4 8h8M4 11h5' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171717);--side:light-dark(#f7f7f7,#111);--ink:light-dark(#1b1b1b,#ededed);--mute:light-dark(#666,#a0a0a0);--line:light-dark(#e8e8e8,#2b2b2b);--edge:light-dark(#d4d4d4,#3d3d3d);--hover:light-dark(#f5f5f5,#1f1f1f);--pick:light-dark(#eef3fd,#1b2538);--meet:light-dark(#2557c9,#86aefc);--no:light-dark(#b42f24,#f0877c)}
+.review{--c:light-dark(#8a8a8a,#8f8f8f)}.shortlist{--c:light-dark(#23875a,#56bd8c)}.hold{--c:light-dark(#c08a10,#dcab45)}.schedule{--c:light-dark(#2f66dd,#86aefc)}.reject{--c:light-dark(#c4473b,#e8857b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Geist,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+h1,h2,h3,p,dl,dd{margin:0}
+:focus-visible{outline:2px solid var(--meet);outline-offset:1px}
+.btn{min-height:34px;padding:0 12px;border:1px solid var(--edge);border-radius:6px;font-weight:500;white-space:nowrap;text-align:center;background:var(--bg)}
+.btn:hover{background:var(--hover)}
+.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}.main:hover{background:var(--ink);opacity:.88}
+.link{color:var(--meet)}.link:hover{text-decoration:underline;text-underline-offset:3px}
+.field{min-height:34px;width:100%;padding:6px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--bg)}.field::placeholder{color:var(--mute)}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+@media(pointer:coarse),(max-width:640px){.btn,.field{min-height:44px}.field{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:216px minmax(0,1fr);height:100dvh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:18px 10px;overflow-y:auto}
+aside h2{font-size:15px;font-weight:600;padding:0 10px 16px}
+#stages button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border-radius:6px;color:var(--mute);white-space:nowrap}
+#stages button:hover{color:var(--ink)}#stages [aria-pressed=true]{background:light-dark(#eaeaea,#242424);color:var(--ink);font-weight:500}
+#stages span{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:400;color:var(--mute)}
+#stages .dot{margin-inline:1px}
+#soon{margin-top:26px}#soon h3{font-size:13px;font-weight:500;color:var(--mute);padding:0 10px 6px}
+#soon button{display:block;width:100%;padding:7px 10px;border-radius:6px;font-weight:500}#soon button:hover{background:light-dark(#eaeaea,#242424)}#soon span{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+#work{display:flex;flex-direction:column;height:100dvh;position:relative}
+.top,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 24px}
+.top{padding-top:16px}h1{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.3;margin-right:auto}
+.tools{padding-block:14px;border-bottom:1px solid var(--line)}
+#q{flex:0 1 280px}@media(max-width:999px){#q{flex:1 1 150px}}.tools select{width:auto;padding-right:6px}#clearf{padding:0 6px}
+#views{display:flex;margin-left:auto;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+#views button{min-height:32px;padding:0 13px;color:var(--mute);font-weight:500}#views button+button{border-left:1px solid var(--edge)}#views [aria-pressed=true]{background:var(--hover);color:var(--ink)}
+#bulk{background:var(--pick);min-height:55px;margin-top:8px;padding-block:10px}#bulk strong{font-weight:500;margin-right:8px;font-variant-numeric:tabular-nums}#bulk .link{padding:0 8px}
+#sortsel{display:none}
+#body{flex:1;display:flex;min-height:0}
+@media(max-width:999px){
+  #app{display:block;height:auto}#work{height:auto;min-height:100dvh}aside{border:0;padding:0;background:none}aside h2,#soon{display:none!important}
+  #stages{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:6px 14px 0;border-bottom:1px solid var(--line);background:var(--side)}
+  #stages button{flex:none;width:auto;min-height:42px;border-radius:0;gap:7px;border-bottom:2px solid transparent}#stages [aria-pressed=true]{background:none;border-color:var(--ink)}#stages span{margin:0}
+}
+@media(max-width:640px){.top,.tools{padding-inline:16px}h1{flex-basis:100%}.top .btn{flex:1 1 auto}#q,#sortsel{display:block;flex:1 1 100%}.tools select{flex:1 1 130px}#views{margin:0;flex:1 1 100%}#views button{flex:1;min-height:42px;text-align:center}}
+</style>
+<div id="app">
+<aside><h2>Recruiting</h2><nav id="stages" aria-label="Stages"></nav><div id="soon"></div></aside>
+<main id="work">
+  <div class="top"><h1 id="title">Applicants</h1>
+    <button class="btn" id="mode" type="button">Dark mode</button><button class="btn" id="openimport" type="button">Import</button><button class="btn main" id="openadd" type="button">Add applicant</button></div>
+  <div class="tools" id="tools">
+    <input class="field" id="q" type="search" placeholder="Search applicants" aria-label="Search applicants">
+    <select class="field" id="fexp" aria-label="Filter by experience"><option value="">Any experience</option><option value="0-36">Under 3 years</option><option value="36-72">3 to 6 years</option><option value="72-120">6 to 10 years</option><option value="120-9999">10 years or more</option></select>
+    <select class="field" id="fcity" aria-label="Filter by location"></select>
+    <select class="field" id="sortsel" aria-label="Sort applicants"></select>
+    <button class="link" id="clearf" type="button" hidden>Clear</button>
+    <div id="views" role="group" aria-label="View"><button type="button" id="v-list" data-v="list">Table</button><button type="button" id="v-board" data-v="board">Board</button></div>
+  </div>
+  <div class="tools" id="bulk" hidden><strong id="bn"></strong><button class="btn" type="button" data-b="shortlist">Shortlist</button><button class="btn" type="button" data-b="hold">Hold</button><button class="btn" type="button" data-b="reject">Reject</button><button class="link" type="button" id="unpick">Clear selection</button></div>
+  <div id="body">
+<style>
+#list{flex:1;overflow:auto;padding-bottom:28px}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:0 16px 0 0;height:50px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line);background:var(--bg)}
+th{position:sticky;top:0;z-index:2;height:38px;font-size:13px;font-weight:500;color:var(--mute)}
+th button{min-height:36px;white-space:nowrap}th button:hover,th[aria-sort] button{color:var(--ink)}
+td:first-child,th:first-child{padding-left:24px}
+.num{font-variant-numeric:tabular-nums}
+@media(min-width:641px){th.c-name,td.c-name{padding-right:7px}th.c-status,td.c-status{padding-left:9px}}
+.c-why{width:100%;min-width:184px;white-space:normal;line-height:1.3;padding-right:24px}
+.nm{display:flex;align-items:center;gap:12px}.nm input{width:16px;height:16px;margin:0;accent-color:var(--meet);flex:none;cursor:pointer}
+.nm button{font-weight:500}.nm button:hover{text-decoration:underline;text-underline-offset:3px}.nm small{display:none;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--hover)}tr.on td,tr.on:hover td,tr.sel td{background:var(--pick)}
+.stat{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0 9px;margin-left:-9px;border:1px solid transparent;border-radius:6px}
+.stat::after{content:"";width:5px;height:5px;margin:-3px 2px 0 1px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.stat:hover,.stat[aria-expanded=true]{border-color:var(--edge);background:var(--bg)}
+.msg{padding:56px 24px;color:var(--mute);text-align:center}.msg .btn{margin-top:14px;color:var(--ink)}
+#sample{padding:16px 24px 0;color:var(--mute);font-size:13px}#more{margin:16px 24px 0}.demo{padding:4px 24px 0;color:var(--mute);font-size:13px}@media(max-width:640px){.demo{padding-inline:16px}}
+@media(min-width:641px){.c-name{position:sticky;left:0;z-index:1}th.c-name{z-index:3}}
+@media(max-width:999px){#list{padding-bottom:20px}th{position:static}th.c-name{position:sticky}}
+@media(min-width:1200px){.split .c-company,.split .c-title,.split .c-city,.split .c-why{display:none}.split .nm small{display:block}.split td{height:58px}.split .c-name{width:100%}}
+@media(max-width:640px){
+  #list{overflow:visible}table,tbody{display:block}thead{display:none}
+  tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding:14px 16px;border-bottom:1px solid var(--line)}tr.on,tr.sel{background:var(--pick)}
+  td,td:first-child{display:block;height:auto;padding:0;border:0;background:none!important;white-space:normal}
+  .nm{align-items:flex-start}.nm input{width:20px;height:20px;margin-top:1px}.nm button{font-size:16px}
+  td[data-l]{grid-column:1/-1;display:grid;grid-template-columns:148px minmax(0,1fr)}td[data-l]::before{content:attr(data-l);color:var(--mute)}
+  .c-why{width:auto;max-width:none;min-width:0}.stat{min-height:44px;margin:-10px 0 -10px}#sample{padding-inline:16px}}
+</style>
+    <section id="list"><table role="table" aria-label="Applicants"><thead role="rowgroup"><tr role="row" id="head"></tr></thead><tbody role="rowgroup" id="rows"></tbody></table>
+      <div id="empty" class="msg" role="status">Loading applicants…</div><button class="btn" id="more" type="button" hidden>Show more</button>
+      <p id="sample" hidden>Sample applicants, made up for this demo. <button class="link" id="clear" type="button">Remove the samples</button></p>
+      <p class="demo">Changes are saved only in your browser. <button class="link" id="reset-demo" type="button">Reset the demo</button></p></section>
+<style>
+#board{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(5,minmax(208px,1fr));gap:12px;padding:16px 24px 28px}
+.col{background:var(--side);border:1px solid var(--line);border-radius:8px;padding:8px}.col.over{border-color:var(--meet);background:var(--pick)}
+.col h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:4px 6px 10px}.col h2 span{color:var(--mute);font-weight:400}
+.card{display:block;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:6px;cursor:grab}.card:hover{border-color:var(--edge)}.card.on{border-color:var(--meet)}.card.drag{opacity:.4}
+.card strong{display:block;font-weight:500}.card span{display:block;font-size:13px;color:var(--mute)}.card .m{margin-top:8px;color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+    <section id="board" aria-label="Board" hidden></section>
+<style>
+#panel{flex:none;width:408px;border-left:1px solid var(--line);overflow-y:auto;padding:14px 22px 32px;background:var(--bg)}
+.ph{display:flex;align-items:center;gap:2px;color:var(--mute);margin:0 -8px 14px 0}.ph span{margin-right:auto;font-variant-numeric:tabular-nums}
+.ph button{min-height:32px;padding:0 9px;border-radius:6px;color:var(--ink)}.ph button:hover{background:var(--hover)}.ph button:disabled{opacity:.35;cursor:default}
+#panel h2{font-size:22px;font-weight:600;letter-spacing:-.015em;line-height:1.25;overflow-wrap:break-word}#panel h2+p{color:var(--mute);margin-top:3px}
+.dec{display:grid;grid-template-columns:repeat(4,auto);margin:18px 0;border:1px solid var(--edge);border-radius:7px;overflow:hidden}
+.dec button{min-height:38px;text-align:center;font-weight:500;white-space:nowrap;padding:0 4px}.dec button+button{border-left:1px solid var(--edge)}.dec button:hover{background:var(--hover)}.dec button:focus-visible{outline-offset:-3px}
+.dec [aria-pressed=true]{background:color-mix(in srgb,var(--c) 15%,var(--bg));color:light-dark(color-mix(in srgb,var(--c) 72%,#000),color-mix(in srgb,var(--c) 80%,#fff))}
+.slot{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:18px;border:1px solid var(--line);border-radius:7px}.slot b{display:block;font-weight:500}.slot small{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px 12px;padding-block:18px;border-top:1px solid var(--line)}dt{color:var(--mute)}dd{overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+.cmp{padding-block:16px;border-top:1px solid var(--line)}.cmp h3{font-size:14px;font-weight:500}.cmp p{color:var(--mute);font-size:13px;margin-top:2px}
+.track{position:relative;height:8px;margin-top:14px;background:light-dark(#efefef,#262626);border-radius:2px}.track i{position:absolute;inset-block:0;background:light-dark(#b9bdc4,#5c6068)}.track i:first-child{border-radius:2px 0 0 2px}.track i+i{background:var(--meet);border-radius:0 2px 2px 0}
+.dots{position:relative;height:16px;margin-top:10px}.dots::before{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid var(--edge)}
+.dots i{position:absolute;top:3px;width:2px;height:10px;margin-left:-1px;background:light-dark(#b9bdc4,#5c6068)}.dots .me{top:0;width:4px;height:16px;margin-left:-2px;border-radius:1px;background:var(--meet)}
+.ends{display:flex;justify-content:space-between;margin-top:5px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.notes{padding-top:16px;border-top:1px solid var(--line)}.notes h3{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:4px}.notes h3 button{font-weight:400}.notes p{white-space:pre-wrap;overflow-wrap:break-word;color:var(--mute)}
+@media(max-width:1199px){#panel{position:fixed;z-index:8;inset:0 0 0 auto;width:min(408px,100vw);box-shadow:-8px 0 28px rgb(0 0 0/.14)}}
+@media(max-width:640px){#panel{padding-inline:16px;border:0}.ph button,.dec button{min-height:44px}}
+#menu{position:fixed;z-index:12;min-width:172px;padding:4px;background:var(--bg);border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 20px rgb(0 0 0/.14)}
+#menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border-radius:5px}#menu button:hover,#menu button:focus{background:var(--hover);outline:0}#menu [aria-checked=true]::after{content:"✓";margin-left:auto;color:var(--mute)}
+@media(pointer:coarse){#menu button{min-height:44px}}
+</style>
+    <section id="panel" aria-label="Applicant details" hidden></section>
+  </div>
+</main>
+</div>
+<div id="menu" role="menu" aria-label="Set status" hidden></div>
+
+<style>
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog h2{font-size:18px;line-height:1.3;font-weight:600;margin:0 0 4px}
+dialog p{margin:0 0 16px;color:var(--mute);font-size:14.5px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin-top:16px}
+.wide{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:500}label .field{margin-top:5px;font-weight:400}
+.pair{display:flex;gap:8px}
+fieldset{border:0;padding:0;margin:0}legend{padding:0;font-size:14px;font-weight:500;margin-bottom:5px}
+textarea.field{resize:vertical}
+.foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:22px}
+.foot .link{margin-right:auto;color:var(--no)}
+.err{color:var(--no)!important;margin:12px 0 0!important}.err:empty{display:none}
+#toast{position:fixed;z-index:20;font-size:14px;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:calc(100% - 32px);display:flex;gap:18px;align-items:center;padding:12px 18px;border-radius:8px;background:var(--ink);color:var(--bg)}
+#toast button{font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+@media(max-width:460px){dialog{padding:18px}.grid{gap:12px}}
+</style>
+<dialog id="person" aria-labelledby="ptitle"><form id="pform" novalidate>
+  <h2 id="ptitle">Add applicant</h2>
+  <div class="grid">
+    <label class="wide">Name<input class="field" id="f-name" autocomplete="off"></label>
+    <label>Current company<input class="field" id="f-company" autocomplete="off"></label>
+    <label>Current designation<input class="field" id="f-title" autocomplete="off"></label>
+    <label>Current location<input class="field" id="f-city" autocomplete="off"></label>
+    <label>CTC, ₹ lakh per year<input class="field" id="f-ctc" inputmode="decimal" autocomplete="off" placeholder="18.5"></label>
+    <fieldset><legend>Total experience</legend><div class="pair"><input class="field" id="f-expy" inputmode="numeric" placeholder="Years" aria-label="Experience, years"><input class="field" id="f-expm" inputmode="numeric" placeholder="Months" aria-label="Experience, months"></div></fieldset>
+    <fieldset><legend>Tenure at current company</legend><div class="pair"><input class="field" id="f-teny" inputmode="numeric" placeholder="Years" aria-label="Tenure, years"><input class="field" id="f-tenm" inputmode="numeric" placeholder="Months" aria-label="Tenure, months"></div></fieldset>
+    <label class="wide">Reason for change<input class="field" id="f-why" autocomplete="off"></label>
+    <label>Email<input class="field" id="f-email" type="email" autocomplete="off"></label>
+    <label>Phone<input class="field" id="f-phone" type="tel" autocomplete="off"></label>
+    <label class="wide">Notes<textarea class="field" id="f-notes" rows="3"></textarea></label>
+  </div>
+  <p class="err" id="perr" role="alert"></p>
+  <div class="foot"><button class="link" id="del" type="button">Delete applicant</button><button class="btn" type="button" data-close>Cancel</button><button class="btn main">Save</button></div>
+</form></dialog>
+
+<dialog id="slot" aria-labelledby="stitle"><form id="sform" novalidate>
+  <h2 id="stitle">Schedule interview</h2>
+  <p>This saves the slot here. It doesn't send the applicant an invite.</p>
+  <div class="grid">
+    <label>Date<input class="field" id="s-date" type="date"></label>
+    <label>Time<input class="field" id="s-time" type="time"></label>
+    <label class="wide">Format<select class="field" id="s-how"><option>Video call</option><option>Phone call</option><option>In person</option></select></label>
+    <label class="wide">Interviewer, link or address<input class="field" id="s-with" autocomplete="off" placeholder="Optional"></label>
+  </div>
+  <p class="err" id="serr" role="alert"></p>
+  <div class="foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn main">Save interview</button></div>
+</form></dialog>
+
+<dialog id="load" aria-labelledby="ltitle"><form id="lform" novalidate>
+  <h2 id="ltitle">Import applicants</h2>
+  <p>Copy rows from Excel or Google Sheets, including the header row, and paste them below. Or choose a CSV file.</p>
+  <label>Rows<textarea class="field" id="l-text" rows="7" placeholder="Name, Exp, Current Company, Current Designation, Current Location, CTC, Tenure, Reason for Change"></textarea></label>
+  <p style="margin:12px 0 0"><input id="l-file" type="file" accept=".csv,.tsv,.txt" aria-label="Choose a CSV file"></p>
+  <p style="margin:12px 0 0">CTC is read as lakh per year. Experience and tenure can be written as 6.5, 6 years or 2y 4m.</p>
+  <p class="err" id="lerr" role="alert"></p>
+  <div class="foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" id="l-go">Import</button></div>
+</form></dialog>
+<script>
+/* Demo storage: each visitor gets their own copy of the sample applicants, kept in their browser. */
+{
+const KEY='applicant-desk-v1',SEED=[["sample01", {"name": "Meera Nambiar", "exp": 80, "company": "Northlane Software", "title": "Senior Data Analyst", "city": "Bengaluru", "ctc": 18.5, "tenure": 28, "why": "Wants to lead a small team", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798500000000, "sample": true}], ["sample02", {"name": "Rohan Deshpande", "exp": 50, "company": "Kestrel Payments", "title": "Product Analyst", "city": "Pune", "ctc": 14.2, "tenure": 19, "why": "Role moved to a different product", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798499999000, "sample": true}], ["sample03", {"name": "Farah Siddiqui", "exp": 112, "company": "Bluepeak Logistics", "title": "Analytics Manager", "city": "Mumbai", "ctc": 32, "tenure": 45, "why": "Relocating to Bengaluru", "email": "", "phone": "", "notes": "", "status": "schedule", "slot": {"date": "2027-01-04", "time": "11:00", "how": "Video call", "with": ""}, "added": 1798499998000, "sample": true}], ["sample04", {"name": "Karthik Subramanian", "exp": 134, "company": "Orchard Retail", "title": "Head of Insights", "city": "Chennai", "ctc": 46, "tenure": 62, "why": "Looking for a larger scope", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798499997000, "sample": true}], ["sample05", {"name": "Ananya Ghosh", "exp": 26, "company": "Lumen Health Tech", "title": "Data Analyst", "city": "Kolkata", "ctc": 8.4, "tenure": 26, "why": "First job change, better pay", "email": "", "phone": "", "notes": "", "status": "shortlist", "slot": null, "added": 1798499996000, "sample": true}], ["sample06", {"name": "Vikram Chauhan", "exp": 67, "company": "Tallyfield Systems", "title": "Business Analyst", "city": "Gurugram", "ctc": 16, "tenure": 8, "why": "Contract ends in February", "email": "", "phone": "", "notes": "", "status": "hold", "slot": null, "added": 1798499995000, "sample": true}], ["sample07", {"name": "Sneha Kulkarni", "exp": 91, "company": "Kestrel Payments", "title": "Lead Analyst", "city": "Pune", "ctc": 27.5, "tenure": 37, "why": "Limited growth in current team", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798499994000, "sample": true}], ["sample08", {"name": "Arjun Pillai", "exp": 38, "company": "Harbour Insurance", "title": "Reporting Analyst", "city": "Kochi", "ctc": 9.6, "tenure": 14, "why": "Wants hands-on SQL and Python work", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798499993000, "sample": true}], ["sample09", {"name": "Nisha Agarwal", "exp": 146, "company": "Corvid Media", "title": "Director, Analytics", "city": "Mumbai", "ctc": 112, "tenure": 51, "why": "Company restructuring", "email": "", "phone": "", "notes": "", "status": "schedule", "slot": {"date": "2026-12-31", "time": "15:30", "how": "In person", "with": ""}, "added": 1798499992000, "sample": true}], ["sample10", {"name": "Imran Qureshi", "exp": 59, "company": "Tallyfield Systems", "title": "Senior Analyst", "city": "Hyderabad", "ctc": 15.8, "tenure": 31, "why": "Prefers a hybrid schedule", "email": "", "phone": "", "notes": "", "status": "shortlist", "slot": null, "added": 1798499991000, "sample": true}], ["sample11", {"name": "Divya Raghavan", "exp": 73, "company": "Orchard Retail", "title": "BI Developer", "city": "Chennai", "ctc": 19, "tenure": 22, "why": "Moving from support to build work", "email": "", "phone": "", "notes": "", "status": "review", "slot": null, "added": 1798499990000, "sample": true}], ["sample12", {"name": "Kabir Malhotra", "exp": 18, "company": "Pinegate Studio", "title": "Junior Analyst", "city": "Delhi", "ctc": 5.2, "tenure": 5, "why": "Role differs from the offer", "email": "", "phone": "", "notes": "", "status": "reject", "slot": null, "added": 1798499989000, "sample": true}]];
+let data=null,notify=null;
+try{data=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!data||typeof data!=='object'||Array.isArray(data)){
+  data=Object.fromEntries(SEED);
+  /* sample interviews always fall on upcoming weekdays */
+  const ahead=n=>{const d=new Date();d.setDate(d.getDate()+n);while(d.getDay()%6===0)d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  data.sample09.slot.date=ahead(2);data.sample03.slot.date=ahead(6);
+}
+const put=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}notify?.()};
+const fire=()=>notify?.();
+const db={
+  doc:p=>{const id=p.split('/')[1];return{set:async d=>{data[id]=d;put()},delete:async()=>{delete data[id];put()}}},
+  collection:()=>({onSnapshot:f=>{notify=()=>f({docs:Object.entries(data).map(([id,d])=>({id,data:()=>({...d})}))});setTimeout(fire,0)}})};
+window.claude={use:async()=>db};
+document.getElementById('reset-demo').onclick=()=>{try{localStorage.removeItem(KEY)}catch{}location.reload()};
+}
+</script>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
